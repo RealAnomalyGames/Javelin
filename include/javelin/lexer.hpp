@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "javelin/token.hpp"
@@ -28,11 +27,17 @@ private:
     void skipWhitespace();
     void skipComment();
 
-    Token makeToken(TokenType type, const std::string& value,
-                    int tokenLine, int tokenColumn);
+    Token makeToken(
+        TokenType type,
+        const std::string& value,
+        int tokenLine,
+        int tokenColumn
+    );
 
     Token readIdentifier();
     Token readString();
+    Token readCharacter();
+    Token readNumber();
 
     [[noreturn]] void error(const std::string& message) const;
 };
