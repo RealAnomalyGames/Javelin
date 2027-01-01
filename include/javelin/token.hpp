@@ -9,6 +9,7 @@ enum class TokenType {
     String,
     Number,
     Character,
+    TypeSpecifier,
 
     LeftParen,
     RightParen,
@@ -18,8 +19,7 @@ enum class TokenType {
     Dot,
     DotDot,
     Colon,
-    Equal,
-    Percent,
+    Equals,
     Semicolon,
 
     EndOfFile
