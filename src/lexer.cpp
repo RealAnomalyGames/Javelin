@@ -1,4 +1,3 @@
-
 #include "javelin/lexer.hpp"
 
 #include <cctype>
@@ -14,11 +13,7 @@ bool Lexer::isAtEnd() const {
 }
 
 char Lexer::current() const {
-    if (isAtEnd()) {
-        return '\0';
-    }
-
-    return source[position];
+    return isAtEnd() ? '\0' : source[position];
 }
 
 char Lexer::advance() {
@@ -111,6 +106,71 @@ Token Lexer::readString() {
     );
 }
 
+Token Lexer::readCharacter() {
+    int tokenLine = line;
+    int tokenColumn = column;
+
+    advance();
+
+    if (isAtEnd() || current() == '\'' ||
+        current() == '\n' || current() == '\r') {
+        error("Invalid character literal.");
+    }
+
+    std::string value;
+    value += advance();
+
+    if (isAtEnd() || current() != '\'') {
+        error("Character literals must contain exactly one character.");
+    }
+
+    advance();
+
+    return makeToken(
+        TokenType::Character,
+        value,
+        tokenLine,
+        tokenColumn
+    );
+}
+
+Token Lexer::readNumber() {
+    int tokenLine = line;
+    int tokenColumn = column;
+
+    std::string value;
+    bool hasDecimal = false;
+
+    while (!isAtEnd() &&
+           std::isdigit(static_cast<unsigned char>(current()))) {
+        value += advance();
+    }
+
+    if (!isAtEnd() && current() == '.' &&
+        position + 1 < source.size() &&
+        std::isdigit(static_cast<unsigned char>(source[position + 1]))) {
+
+        hasDecimal = true;
+        value += advance();
+
+        while (!isAtEnd() &&
+               std::isdigit(static_cast<unsigned char>(current()))) {
+            value += advance();
+        }
+    }
+
+    if (hasDecimal && !isAtEnd() && current() == 'f') {
+        value += advance();
+    }
+
+    return makeToken(
+        TokenType::Number,
+        value,
+        tokenLine,
+        tokenColumn
+    );
+}
+
 [[noreturn]] void Lexer::error(
     const std::string& message
 ) const {
@@ -153,8 +213,53 @@ std::vector<Token> Lexer::tokenize() {
             continue;
         }
 
+        if (std::isdigit(static_cast<unsigned char>(character))) {
+            tokens.push_back(readNumber());
+            continue;
+        }
+
         if (character == '"') {
             tokens.push_back(readString());
+            continue;
+        }
+
+        if (character == '\'') {
+            tokens.push_back(readCharacter());
+            continue;
+        }
+
+        if (character == '%') {
+            advance();
+
+            std::string type;
+
+            if (!isAtEnd() && current() == 'l') {
+                type += advance();
+
+                if (isAtEnd() || current() != 'f') {
+                    error("Invalid type specifier.");
+                }
+
+                type += advance();
+            } else if (!isAtEnd()) {
+                type += advance();
+            } else {
+                error("Incomplete type specifier.");
+            }
+
+            if (type != "d" && type != "f" &&
+                type != "lf" && type != "s" &&
+                type != "b" && type != "c") {
+                error("Unknown type specifier.");
+            }
+
+            tokens.push_back(makeToken(
+                TokenType::TypeSpecifier,
+                "%" + type,
+                tokenLine,
+                tokenColumn
+            ));
+
             continue;
         }
 
@@ -189,8 +294,30 @@ std::vector<Token> Lexer::tokenize() {
 
             case '.':
                 advance();
+
+                if (!isAtEnd() && current() == '.') {
+                    advance();
+                    tokens.push_back(makeToken(
+                        TokenType::DotDot, "..", tokenLine, tokenColumn
+                    ));
+                } else {
+                    tokens.push_back(makeToken(
+                        TokenType::Dot, ".", tokenLine, tokenColumn
+                    ));
+                }
+                break;
+
+            case ':':
+                advance();
                 tokens.push_back(makeToken(
-                    TokenType::Dot, ".", tokenLine, tokenColumn
+                    TokenType::Colon, ":", tokenLine, tokenColumn
+                ));
+                break;
+
+            case '=':
+                advance();
+                tokens.push_back(makeToken(
+                    TokenType::Equals, "=", tokenLine, tokenColumn
                 ));
                 break;
 
