@@ -13,11 +13,13 @@ const Token& Parser::current() const {
 }
 
 const Token& Parser::advance() {
+    const Token& token = current();
+
     if (!check(TokenType::EndOfFile)) {
         position++;
     }
 
-    return tokens[position - 1];
+    return token;
 }
 
 bool Parser::check(TokenType type) const {
