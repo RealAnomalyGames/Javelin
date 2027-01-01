@@ -43,7 +43,9 @@ int main(int argc, char* argv[]) {
             std::stringstream buffer;
             buffer << file.rdbuf();
 
-            javelin::Lexer lexer(buffer.str());
+            std::string source = buffer.str();
+
+            javelin::Lexer lexer(source);
             auto tokens = lexer.tokenize();
 
             javelin::Parser parser(tokens);
