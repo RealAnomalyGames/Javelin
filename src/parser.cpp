@@ -1,4 +1,3 @@
-
 #include "javelin/parser.hpp"
 
 #include <stdexcept>
@@ -65,45 +64,237 @@ const Token& Parser::consumeIdentifier(
     );
 }
 
-Statement Parser::parseStatement() {
-    consumeIdentifier(
-        "console",
-        "Expected 'console'."
-    );
+ValueType Parser::parseType(const std::string& type) {
+    if (type == "%d") return ValueType::Integer;
+    if (type == "%f") return ValueType::Float;
+    if (type == "%lf") return ValueType::Double;
+    if (type == "%s") return ValueType::String;
+    if (type == "%b") return ValueType::Boolean;
+    if (type == "%c") return ValueType::Character;
 
-    consume(
-        TokenType::Dot,
-        "Expected '.' after 'console'."
-    );
+    error("Unknown variable type.");
+}
 
-    consumeIdentifier(
-        "out",
-        "Expected 'out' after 'console.'."
-    );
+Statement Parser::parsePrint() {
+    consumeIdentifier("console", "Expected 'console'.");
+
+    consume(TokenType::Dot, "Expected '.' after 'console'.");
+
+    consumeIdentifier("out", "Expected 'out' after 'console.'.");
 
     consume(
         TokenType::LeftParen,
         "Expected '(' after 'console.out'."
     );
 
-    const Token& value = consume(
-        TokenType::String,
-        "Expected a string inside console.out()."
-    );
-
-    std::string output = value.value;
+    auto expression = parseExpression();
 
     consume(
         TokenType::RightParen,
-        "Expected ')' after the string."
+        "Expected ')' after console.out expression."
     );
 
     consume(
         TokenType::Semicolon,
-        "Expected ';' after console.out()."
+        "Expected ';' after console.out."
     );
 
-    return {output};
+    Statement statement;
+    statement.type = StatementType::Print;
+    statement.expression = expression;
+
+    return statement;
+}
+
+Statement Parser::parseVariable(bool isConstant) {
+    Statement statement;
+
+    statement.type = StatementType::Declare;
+    statement.isConstant = isConstant;
+
+    if (isConstant) {
+        consumeIdentifier(
+            "const",
+            "Expected 'const'."
+        );
+    }
+
+    const Token& name = consume(
+        TokenType::Identifier,
+        "Expected a variable name."
+    );
+
+    statement.name = name.value;
+
+    if (check(TokenType::Colon)) {
+        advance();
+
+        const Token& type = consume(
+            TokenType::TypeSpecifier,
+            "Expected a valid type specifier."
+        );
+
+        statement.declaredType = type.value;
+    }
+
+    consume(
+        TokenType::Equals,
+        "Expected '=' in variable declaration."
+    );
+
+    statement.expression = parseExpression();
+
+    consume(
+        TokenType::Semicolon,
+        "Expected ';' after variable declaration."
+    );
+
+    return statement;
+}
+
+std::shared_ptr<Expression> Parser::parsePrimary() {
+    auto expression = std::make_shared<Expression>();
+
+    if (check(TokenType::String)) {
+        const Token& token = advance();
+
+        expression->type = ExpressionType::Literal;
+        expression->valueType = ValueType::String;
+        expression->value = token.value;
+
+        return expression;
+    }
+
+    if (check(TokenType::Character)) {
+        const Token& token = advance();
+
+        expression->type = ExpressionType::Literal;
+        expression->valueType = ValueType::Character;
+        expression->value = token.value;
+
+        return expression;
+    }
+
+    if (check(TokenType::Number)) {
+        const Token& token = advance();
+
+        expression->type = ExpressionType::Literal;
+        expression->value = token.value;
+
+        if (!token.value.empty() && token.value.back() == 'f') {
+            expression->valueType = ValueType::Float;
+        } else if (token.value.find('.') != std::string::npos) {
+            expression->valueType = ValueType::Double;
+        } else {
+            expression->valueType = ValueType::Integer;
+        }
+
+        return expression;
+    }
+
+    if (checkIdentifier("true") || checkIdentifier("false")) {
+        const Token& token = advance();
+
+        expression->type = ExpressionType::Literal;
+        expression->valueType = ValueType::Boolean;
+        expression->value = token.value;
+
+        return expression;
+    }
+
+    if (checkIdentifier("type")) {
+        advance();
+
+        consume(
+            TokenType::LeftParen,
+            "Expected '(' after type."
+        );
+
+        const Token& name = consume(
+            TokenType::Identifier,
+            "Expected a variable name inside type()."
+        );
+
+        consume(
+            TokenType::RightParen,
+            "Expected ')' after type argument."
+        );
+
+        expression->type = ExpressionType::TypeOf;
+        expression->value = name.value;
+
+        return expression;
+    }
+
+    if (check(TokenType::Identifier)) {
+        const Token& name = advance();
+
+        expression->type = ExpressionType::Variable;
+        expression->value = name.value;
+
+        return expression;
+    }
+
+    error("Expected a value or expression.");
+}
+
+std::shared_ptr<Expression> Parser::parseExpression() {
+    auto expression = parsePrimary();
+
+    while (check(TokenType::DotDot)) {
+        advance();
+
+        auto right = parsePrimary();
+
+        auto combined = std::make_shared<Expression>();
+
+        combined->type = ExpressionType::Concatenate;
+        combined->left = expression;
+        combined->right = right;
+
+        expression = combined;
+    }
+
+    return expression;
+}
+
+Statement Parser::parseStatement() {
+    if (checkIdentifier("console")) {
+        return parsePrint();
+    }
+
+    if (checkIdentifier("const")) {
+        return parseVariable(true);
+    }
+
+    if (!check(TokenType::Identifier)) {
+        error("Expected a statement.");
+    }
+
+    if (position + 1 < tokens.size() &&
+        tokens[position + 1].type == TokenType::Colon) {
+        return parseVariable(false);
+    }
+
+    const Token& name = advance();
+
+    consume(
+        TokenType::Equals,
+        "Expected '=' after variable name."
+    );
+
+    Statement statement;
+
+    statement.type = StatementType::Assign;
+    statement.name = name.value;
+    statement.expression = parseExpression();
+
+    consume(
+        TokenType::Semicolon,
+        "Expected ';' after assignment."
+    );
+
+    return statement;
 }
 
 Program Parser::parse() {
