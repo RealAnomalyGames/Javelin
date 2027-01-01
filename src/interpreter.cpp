@@ -1,7 +1,7 @@
-
 #include "javelin/interpreter.hpp"
 #include "javelin/bytecode.hpp"
 
+#include <algorithm>
 #include <iostream>
 #include <fstream>
 #include <stdexcept>
