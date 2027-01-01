@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <string>
@@ -8,6 +7,8 @@ namespace javelin {
 enum class TokenType {
     Identifier,
     String,
+    Number,
+    Character,
 
     LeftParen,
     RightParen,
@@ -15,6 +16,10 @@ enum class TokenType {
     RightBrace,
 
     Dot,
+    DotDot,
+    Colon,
+    Equal,
+    Percent,
     Semicolon,
 
     EndOfFile
